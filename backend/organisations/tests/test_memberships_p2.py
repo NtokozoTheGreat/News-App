@@ -144,8 +144,7 @@ class ReviewLeaveRequestTests(TestCase):
         self.leave_request.refresh_from_db()
         
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(self.leave_request.status, "pending")                          
-        
+        self.assertEqual(self.leave_request.status, "approved")   
     
     def test_cannot_review_another_publishers_leave_request(self):
         
@@ -174,9 +173,8 @@ class ReviewLeaveRequestTests(TestCase):
             status="pending"
         )
         
-        response = self.client.post(reverse("organisations:review_leave_request", 
-                                            Kwargs={"pk", self.publisher.pk,
-                                                    "request_id", other_request.pk},), {"decisions": "approve"})
+        response = self.client.post(reverse(
+            "organisations:review_leave_request", kwargs={"pk": self.publisher.pk, "request_id": other_request.pk},), {"decisions": "approve"})
         
         
         other_membership.refresh_from_db()
@@ -185,8 +183,7 @@ class ReviewLeaveRequestTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(other_membership.status, "active")
         self.assertEqual(other_request.status, "pending")
-        
-        
+          
     def test_invalid_membership_state_cannot_be_reviewed(self):
         
         self.member_membership.pending_request = ""
@@ -200,8 +197,7 @@ class ReviewLeaveRequestTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.member_membership.status, "active")
         self.assertEqual(self.leave_request.status, "pending")
-            
-        
+              
     def test_get_request_is_not_allowed(self):
         
         response = self.client.get(self.url)
