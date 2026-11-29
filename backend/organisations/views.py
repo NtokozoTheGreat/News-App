@@ -760,7 +760,7 @@ def remove_member(request, pk, membership_id):
 @login_required
 def my_publisher_memberships(request):
     
-    journalist_profile = getattr(request.user,"journalist_profile", None)
+    journalist_profile = getattr(request.user, "journalist_profile", None)
         
     if journalist_profile is None:
         messages.error(request, "you must have  journalist profile to view your publisher memberships")
@@ -768,9 +768,9 @@ def my_publisher_memberships(request):
         return redirect("home")
     
     memberships = PublisherMembership.objects.filter(
-        journalist=journalist_profile).select_related("publiszher").order_by(-joined_at)
+        journalist=journalist_profile).select_related("publisher").order_by("-joined_at")
 
-    return render(request,"my_publisher_membership.html", {"membership": membership})
+    return render(request, "my_publisher_membership.html", {"memberships": memberships})
 
 
 @login_required

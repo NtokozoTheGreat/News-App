@@ -204,5 +204,48 @@ class ReviewLeaveRequestTests(TestCase):
 
         self.assertEqual(response.status_code, 405)
         
+
+class MyPublisherMembershipsTests(TestCase):
+    
+    def setUp(self):
         
+        self.user = User.objects.create_user(
+            username="journalist", 
+            password="testpass123"
+        )
+        
+        self.journalist_profile = JournalistProfile.objects.create(user=self.user)
+
+        self.publisher = Publisher.objects.create(name="Daily News")     
+        
+        self.membership = PublisherMembership.objects.create(
+            journalist=self.journalist_profile,
+            publisher=self.publisher,
+            role="journalist",
+            status="active"
+        )
+        
+    def test_unauthenticated_user_cannot_view_membership(self):
+        
+        response = self.client.get(reverse("organisations:my_publisher_memberships"))
+        
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response.url)
+        
+    def test_user_user_without_journalist_profile_cannot_view_memberships(self):
+        
+        user = User.objects.create_user(
+            username="no_profile",
+            password="testpass123"
+        )
+        
+        self.client.login(
+            username="no_profile",
+            password="testpass123"
+        )
+        
+        response = self.client.get(reverse("organisations:my_publisher_memberships"))
+        
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("home"))
         
