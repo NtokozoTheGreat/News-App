@@ -231,7 +231,7 @@ class MyPublisherMembershipsTests(TestCase):
         
         self.assertEqual(response.status_code, 302)
         self.assertIn("/login/", response.url)
-        
+    
     def test_user_user_without_journalist_profile_cannot_view_memberships(self):
         
         user = User.objects.create_user(
@@ -248,4 +248,23 @@ class MyPublisherMembershipsTests(TestCase):
         
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, reverse("home"))
+    
+    @patch("organisations.views.render", return_value=HttpResponse()) 
+    def test_journalist_can_view_their_memberships(self, mock_render):
+        
+        self.client.login(
+            username="journalist",
+            password="testpass123"
+        )
+        
+        response = self.client.get(reverse("organisations:my_publisher_memberships"))
+        
+        self.assertEqual(response.status_code, 200)
+        
+        mock_render.assert_called_once()
+        
+        context = mock_render.call_args[0][2]
+        
+        self.assertEqual(list(context["memberships"]), [self.membership])
+        
         
