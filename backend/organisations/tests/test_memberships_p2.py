@@ -268,3 +268,144 @@ class MyPublisherMembershipsTests(TestCase):
         self.assertEqual(list(context["memberships"]), [self.membership])
         
         
+class MyMembershipRequestsTests(TestCase):
+    
+    def setUp(self):
+        
+        self.user = User.objects.create_user(
+            username="journalist",
+            password="testpass123" 
+        )
+        
+        self.journalist_profile = JournalistProfile.objects.create(
+            user=self.user
+        )
+        
+        self.publisher = Publisher.objects.create(name="Daily News")
+        
+        self.membership = PublisherMembership.objects.create(
+            journalist=self.journalist_profile,
+            publisher=self.publisher,
+            role="journalist",
+            status="active"
+        )
+        
+    def test_unathenticated_user_cannot_view_membership_requests(self):
+        
+        response = self.client.get(reverse(
+            "organisations:my_membership_requests"
+        ))
+        
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response.url)
+        
+    def test_user_without_journalist_profile_cannot_view_membership_requests(self):
+        
+        user = User.objects.create_user(
+            username="no_profile",
+            password="testpass123"
+        )
+        
+        self.client.login(
+            username="no_profile",
+            password="testpass123"
+        )
+        
+        response = self.client.get(reverse(
+            "organisations:my_membership_requests"
+        ))
+        
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("home"))
+        
+    @patch("organisations.views.render", return_value=HttpResponse())
+    def test_journalist_can_view_membership_requests(self, mock_render):
+        
+        self.client.login(
+            username="journalist",
+            password="testpass123"
+        )
+        
+        response = self.client.get(reverse("organisations:my_membership_requests"))
+        
+        self.assertEqual(response.status_code, 200)
+        mock_render.assert_called_once()
+        
+    @patch("organisations.views.render", return_value=HttpResponse())
+    def test_journalist_only_sees_their_own_requests(self, mock_render):
+        
+        other_user = User.objects.create_user(
+            username="other_journalist",
+            password="testpass123" 
+        )
+        
+        other_profile = JournalistProfile.objects.create(user=other_user)
+        
+        other_publisher = Publisher.objects.create(name="Other News")
+        
+        other_membership = PublisherMembership.objects.create(
+            journalist=other_profile,
+            publisher=other_publisher,
+            role="journalist",
+            status="active"
+        )
+        
+        own_request = MembershipRequest.objects.create(
+            membership=self.membership,
+            journalist=self.journalist_profile,
+            publisher=self.publisher,
+            request_type="join",
+            status="approved"
+        )
+        
+        other_request = MembershipRequest.objects.create(
+            membership=other_membership,
+            journalist=other_profile,
+            publisher=other_publisher,
+            request_type="join",
+            status="approved" 
+        )
+        
+        self.client.login(
+            username="journalist",
+            password="testpass123" 
+        )
+        
+        self.client.get(reverse("organisations:my_membership_requests"))
+        
+        context = mock_render.call_args[0][2]
+        
+        self.assertEqual(list(context["membership_requests"]), [own_request])
+        self.assertNotIn(other_request, context["membership_requests"])
+        
+    @patch("organisations.views.render", return_value=HttpResponse())
+    def test_membership_requests_are_ordered_newest_first(self, mock_render):
+        
+        older_request = MembershipRequest.objects.create(
+            membership=self.membership,
+            journalist=self.journalist_profile,
+            publisher=self.publisher,
+            request_type="join",
+            status="approved"
+        )
+        
+        newer_request = MembershipRequest.objects.create(
+            membership=self.membership,
+            journalist=self.journalist_profile,
+            publisher=self.publisher,
+            request_type="leave",
+            status="rejected" 
+        )
+        
+        self.client.login(
+            username="journalist",
+            password="testpass123" 
+        )
+        
+        self.client.get(reverse(
+            "organisations:my_membership_requests"
+        ))
+        
+        context = mock_render.call_args[0][2]
+        
+        self.assertEqual(list(context["membership_requests"]), [newer_request, older_request])
