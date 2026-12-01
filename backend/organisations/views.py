@@ -804,7 +804,7 @@ def cancel_join_request(request, request_id):
     if journalist_profile is None:
         messages.error(request, "you must have a journalist profile")
         
-        return redirect("my_membership_requests")
+        return redirect("organisations:my_membership_requests")
     
     membership_request = MembershipRequest.objects.filter(
         pk=request_id,
@@ -816,7 +816,7 @@ def cancel_join_request(request, request_id):
     if membership_request is None:
         messages.error(request, "pending join request not found.")
         
-        return redirect(my_membership_requests)
+        return redirect("organisations:my_membership_requests")
     
     try:
         with transaction.atomic():
@@ -836,22 +836,22 @@ def cancel_join_request(request, request_id):
             if membership_request is None:
                 messages.error(request, "this join request is No longer pending. ")
                 
-                return redirect("my_membership_requests")
+                return redirect("organisations:my_membership_requests")
             
             membership = membership_request.membership
             
             if membership is None or membership.status != "pending":
                 messages.error(request, "the associated pending membership could not be found.")
                 
-                return redirect("my_membership_requests")
+                return redirect("organisations:my_membership_requests")
             
             if membership.pending_request != "join":
                 messages.error(request, "this membership is not awaiting a join request.")
                 
-                return redirect("my_membership_requests")
+                return redirect("organisations:my_membership_requests")
             
             membership_request.status = "cancelled"
-            membership_request.reviewd_at = timezone.now()
+            membership_request.reviewed_at = timezone.now()
             
             membership_request.save(update_fields=["status", "reviewed_at"])
             
@@ -862,7 +862,7 @@ def cancel_join_request(request, request_id):
     except Publisher.DoesNotExist:
         messages.error(request, "publisher not found.")
         
-    return redirect("my_mebership_requests")
+    return redirect("organisations:my_membership_requests")
 
 
 @login_required

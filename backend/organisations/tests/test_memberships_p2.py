@@ -409,3 +409,101 @@ class MyMembershipRequestsTests(TestCase):
         context = mock_render.call_args[0][2]
         
         self.assertEqual(list(context["membership_requests"]), [newer_request, older_request])
+        
+
+class CancelJoinRequestTests(TestCase):
+    
+    def setUp(self):
+        
+        self.user = User.objects.create_user(
+            username="journalist",
+            password="testpass123"
+        )
+        
+        self.journalist_profile = JournalistProfile.objects.create(user=self.user)
+        
+        self.publisher = Publisher.objects.create(name="Daily News")
+        
+        self.membership = PublisherMembership.objects.create(
+            journalist=self.journalist_profile,
+            publisher=self.publisher,
+            role="journalist",
+            status="pending",
+            pending_request="join"
+        )
+        
+        self.membership_request = MembershipRequest.objects.create(
+            membership=self.membership,
+            journalist=self.journalist_profile,
+            publisher=self.publisher,
+            request_type="join",
+            status="pending"
+        )
+        
+    def test_unathenticated_user_cannot_cancel_join_request(self):
+        
+        response = self.client.post(reverse(
+            "organisations:cancel_join_request",
+            kwargs={"request_id": self.membership_request.pk}
+        ))
+        
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response.url)
+        
+        self.membership_request.refresh_from_db()
+        self.membership.refresh_from_db()
+        
+        self.assertEqual(self.membership_request.status, "pending")
+        self.assertEqual(self.membership.status, "pending")
+        
+    def test_user_without_journalist_profile_cannot_cancel_join_request(self):
+        
+        user = User.objects.create_user(
+            username="no_profile",
+            password="testpass123"
+        )
+        
+        self.client.login(
+            username="no_profile",
+            password="testpass123"
+        )
+        
+        response = self.client.post(reverse(
+            "organisations:cancel_join_request",
+            kwargs={"request_id": self.membership_request.pk}
+        ))
+        
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url,
+                         reverse("organisations:my_membership_requests"))
+        
+        self.membership_request.refresh_from_db()
+        self.membership.refresh_from_db()
+        
+        self.assertEqual(self.membership_request.status, "pending")
+        self.assertEqual(self.membership.status, "pending")
+        
+    def test_journalist_can_cancel_their_own_pending_join_request(self):
+        
+        self.client.login(
+            username="journalist",
+            password="testpass123"
+        )
+        
+        response = self.client.post(reverse(
+            "organisations:cancel_join_request",
+            kwargs={"request_id": self.membership_request.pk}
+        ))
+        
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url,
+                         reverse("organisations:my_membership_requests"))
+        
+        self.membership_request.refresh_from_db()
+        
+        self.assertEqual(self.membership_request.status, "canelled")
+        self.assertIsNotNone(self.membership_request.reviewed_at)
+        
+        self.assertFalse(PublisherMembership.objects.filter(
+            pk=self.membership.pk
+        ).exists())
