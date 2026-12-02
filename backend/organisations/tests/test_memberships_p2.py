@@ -626,3 +626,94 @@ class CancelJoinRequestTests(TestCase):
         
         self.assertEqual(self.membership_request.status, "pending")
         self.assertEqual(self.membership.status, "pending")
+
+   
+class CancelLeaveRequestTests(TestCase):
+    
+    def setUp(self):
+        
+        self.user = User.objects.create_user(
+            username="journalist",
+            password="testpass123"
+        )
+        
+        self.journalist_profile = JournalistProfile.objects.create(user=self.user)
+        
+        self.publisher = Publisher.objects.create(name="Daily News")
+
+        self.membership = PublisherMembership.objects.create(
+            journalist=self.journalist_profile,
+            publisher=self.publisher,
+            role="journalist",
+            status="active",
+            pending_request="leave"
+        )
+        
+        self.membership_request = MembershipRequest.objects.create(
+            membership=self.membership,
+            journalist=self.journalist_profile,
+            publisher=self.publisher,
+            request_type="leave",
+            status="pending" 
+        )
+        
+    def test_unathenticated_user_cannot_cancel_leave_request(self):
+        
+        response = self.client.post(reverse(
+            "organisations:cancel_leave_request",
+            kwargs={"request_id": self.membership_request.pk}
+                                            ))
+        
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response.url)
+        
+    def test_user_without_journalist_profile_cannot_cancel_leave_request(self):
+        
+        user = User.objects.create_user(
+            username="no_profile",
+            password="testpass123"
+        )
+
+        self.client.login(
+            username="no_profile",
+            password="testpass123"
+        )
+
+        response = self.client.post(reverse(
+                "organisations:cancel_leave_request",
+                kwargs={"request_id": self.membership_request.pk}
+            ))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url,
+                         reverse("organisations:my_membership_requests"))
+
+        self.membership_request.refresh_from_db()
+        self.membership.refresh_from_db()
+
+        self.assertEqual(self.membership_request.status, "pending")
+        self.assertEqual(self.membership.pending_request, "leave")
+        
+    def test_journalist_can_cancel_own_leave_request(self):
+        
+        self.client.login(
+            username="journalist",
+            password="testpass123"
+        )
+
+        response = self.client.post(reverse(
+            "organisations:cancel_leave_request",
+            kwargs={"request_id": self.membership_request.pk}
+            ))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url,
+                         reverse("organisations:my_membership_requests"))
+
+        self.membership_request.refresh_from_db()
+        self.membership.refresh_from_db()
+
+        self.assertEqual(self.membership_request.status, "cancelled")
+        self.assertIsNotNone(self.membership_request.reviewed_at)
+        self.assertEqual(self.membership.status, "active")
+        self.assertEqual(self.membership.pending_request, "")
