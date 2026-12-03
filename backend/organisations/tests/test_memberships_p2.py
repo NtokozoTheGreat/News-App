@@ -717,3 +717,220 @@ class CancelLeaveRequestTests(TestCase):
         self.assertIsNotNone(self.membership_request.reviewed_at)
         self.assertEqual(self.membership.status, "active")
         self.assertEqual(self.membership.pending_request, "")
+        
+    def test_journalist_cannot_cancel_another_journalist_leave_requeest(self):
+        
+        another_user = User.objects.create_user(
+            username="another_journalist",
+            password="testpass123"
+        )
+        
+        login_successful = self.client.login(
+            username="journalist",
+            password="testpass123"
+        )
+        
+        self.assertTrue(login_successful)
+        
+        another_profile = JournalistProfile.objects.create(user=another_user)
+        
+        another_membership = PublisherMembership.objects.create(
+            journalist=another_profile,
+            publisher=self.publisher,
+            role="journalist",
+            status="active",
+            pending_request="leave"
+        )
+        
+        another_request = MembershipRequest.objects.create(
+            membership=another_membership,
+            journalist=another_profile,
+            publisher=self.publisher,
+            request_type="leave",
+            status="pending"
+        )
+        
+        response = self.client.post(reverse(
+            "organisations:cancel_leave_request",
+            kwargs={"request_id": another_request.pk}
+        ))
+        
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url,
+                         reverse("organisations:my_membership_requests"))
+        
+        another_request.refresh_from_db()
+        another_membership.refresh_from_db()
+        
+        self.assertEqual(another_request.status, "pending")
+        self.assertEqual(another_membership.pending_request, "leave")
+        
+    def test_journalist_cannot_canecel_non_pending_leave_request(self):
+        
+        self.membership_request.status = "approved"
+        self.membership_request.save(update_fields=["status"])
+
+        self.client.login(
+            username="journalist",
+            password="testpass123"
+        )
+        
+        login_successful = self.client.login(
+            username="journalist",
+            password="testpass123"
+        )
+                
+        self.assertTrue(login_successful)
+        
+        response = self.client.post(reverse(
+            "organisations:cancel_leave_request",
+            kwargs={"request_id": self.membership_request.pk}
+            ))
+        
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url,
+                         reverse("organisations:my_membership_requests"))
+        
+        self.membership_request.refresh_from_db()
+        self.membership.refresh_from_db()
+        
+        self.assertEqual(self.membership_request.status, "approved")
+        self.assertEqual(self.membership.pending_request, "leave")
+        
+    def test_journalist_cannot_leave_request_if_membership_is_inactive(self):
+        
+        self.membership.status = "inactive"
+        self.membership.save(update_fields=["status"])
+        
+        self.assertTrue(self.client.login(
+            username="journalist",
+            password="testpass123"
+        ))
+        
+        response = self.client.post(reverse(
+            "organisations:cancel_leave_request",
+            kwargs={"request_id": self.membership_request.pk}))
+        
+        self.assertEqual(response.status_code, 302)
+        self.asserEqual(response.url,
+                        reverse("organisations:my_membership_requests"))
+        
+        self.membership_request.refresh_from_db()
+        self.membership.refresh_from_db()
+        
+        self.assertEqual(self.membership_request.status, "pending")
+        self.assertEqual(self.membership.status, "inactive")
+        self.assertEqual(self.membership.pending_request, "leave")
+        
+    def test_journalist_cannot_cancel_if_membrship_is_not_awaiting_leave(self):
+        
+        self.membership.pending_request = ""
+        self.membership.save(update_fields=["pending_request"])
+        
+        self.asserTrue(self.client.login(
+            username="journalist",
+            password="testpass123"
+        ))
+        
+        response = self.client.post(reverse(
+            "organisations: cancel_leave_request",
+            kwargs={"request_id": self.membership_request.pk}
+        ))
+        
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url,
+                         reverse("organisations:my_membership-requests"))
+        
+        self.membership_request.refresh_from_db()
+        self.membership.refresh_from_db()
+        
+        self.assertEqual(self.membership_request.status, "pending")
+        self.assertEqual(self.membership.status, "active")
+        self.assertEqual(self.membership.pending_request, "")
+        
+    def test_journalist_cannot_cancel_another_journalist_leave_request(self):
+        
+        another_user = User.objects.create_user(
+            username="another_journalist",
+            password="testpass123"
+        )
+        
+        another_profile = JournalistProfile.objects.create(user=another_user)
+        
+        another_membership = PublisherMembership.objects.create(
+            journalist=another_profile,
+            publisher=self.publisher,
+            role="journalist",
+            status="active",
+            pending_request="leave"
+        )
+        
+        another_request = MembershipRequest.objects.create(
+            membership=another_membership,
+            journalist=another_profile,
+            publisher=self.publisher,
+            request_type="leave",
+            status="pending" 
+        )
+        
+        self.assertTrue(self.client.login(
+            username="journalist",
+            password="testpass123"
+        ))
+        
+        response = self.client.post(reverse(
+            "organisations:cancel_leave_requests",
+            kwargs={"request_id": another_request.pk}
+        ))
+        
+        self.assertEqual(response.status_code, 302)
+        
+        another_request.refresh_from_db()
+        another_membership.refresh_from_db()
+        
+        self.assertEqual(another_request.status, "pending")
+        self.assertEqual(another_membership.status, "active")
+        self.assertEqual(another_membership.pending_request, "leave")
+        
+    def test_journalist_cannot_cancel_non_pending_leave_request(self):
+        
+        self.membership_request.status = "approved"
+        self.membership_request.save(update_fields=["status"])
+        
+        self.assertTrue(self.client.login(
+            username="journalist",
+            password="testpass123"
+        ))
+        
+        response = self.client.post(reverse(
+            "organisations:cancel_leave_request", 
+            kwargs={"request_id": self.membership_request.pk}
+        ))
+        
+        self.membership_request.request.status
+        
+    def test_journalist_cannot_cancel_non_pending_leave_request(self):
+        
+        self.membership_request.status = "approved"
+        self.membership_request.save(update_fields=["status"])
+        
+        self.assertTrue(self.client.login(
+            username="journalist",
+            password="testpass123"))
+        
+        response = self.client.post(reverse(
+            "organisations:cancel_leave_request",
+            kwargs={"request_id": self.membership_request.pk}
+        ))
+        
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url,
+                         reverse("organisations:my_membership_requests")
+                         )
+        
+        self.membership_request.refresh_from_db()
+        self.membership.refresh_from_db()
+        
+        self.assertEqual(self.membership_request.status, "approved")
+        self.assertEqual(self.membership.status, "active")
+        self.assertEqual(self.membership.pending_request, "leave") 
