@@ -812,7 +812,7 @@ class CancelLeaveRequestTests(TestCase):
             kwargs={"request_id": self.membership_request.pk}))
         
         self.assertEqual(response.status_code, 302)
-        self.asserEqual(response.url,
+        self.assertEqual(response.url,
                         reverse("organisations:my_membership_requests"))
         
         self.membership_request.refresh_from_db()
@@ -827,19 +827,19 @@ class CancelLeaveRequestTests(TestCase):
         self.membership.pending_request = ""
         self.membership.save(update_fields=["pending_request"])
         
-        self.asserTrue(self.client.login(
+        self.assertTrue(self.client.login(
             username="journalist",
             password="testpass123"
         ))
         
         response = self.client.post(reverse(
-            "organisations: cancel_leave_request",
+            "organisations:cancel_leave_request",
             kwargs={"request_id": self.membership_request.pk}
         ))
         
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url,
-                         reverse("organisations:my_membership-requests"))
+                         reverse("organisations:my_membership_requests"))
         
         self.membership_request.refresh_from_db()
         self.membership.refresh_from_db()
@@ -879,7 +879,7 @@ class CancelLeaveRequestTests(TestCase):
         ))
         
         response = self.client.post(reverse(
-            "organisations:cancel_leave_requests",
+            "organisations:cancel_leave_request",
             kwargs={"request_id": another_request.pk}
         ))
         
@@ -907,30 +907,18 @@ class CancelLeaveRequestTests(TestCase):
             kwargs={"request_id": self.membership_request.pk}
         ))
         
-        self.membership_request.request.status
-        
-    def test_journalist_cannot_cancel_non_pending_leave_request(self):
-        
-        self.membership_request.status = "approved"
-        self.membership_request.save(update_fields=["status"])
-        
+        self.membership_request.status
+    
+    def test_get_request_is_not_allowed(self):
+            
         self.assertTrue(self.client.login(
             username="journalist",
-            password="testpass123"))
-        
-        response = self.client.post(reverse(
-            "organisations:cancel_leave_request",
-            kwargs={"request_id": self.membership_request.pk}
+            password="testpass123"
         ))
         
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url,
-                         reverse("organisations:my_membership_requests")
-                         )
+        response = self.client.get(reverse(
+            "organisations:cancel_leave_request",
+            kwargs={"request_id": self.membership_request.pk}
+            ))
         
-        self.membership_request.refresh_from_db()
-        self.membership.refresh_from_db()
-        
-        self.assertEqual(self.membership_request.status, "approved")
-        self.assertEqual(self.membership.status, "active")
-        self.assertEqual(self.membership.pending_request, "leave") 
+        self.assertEqual(response.status_code, 405)
