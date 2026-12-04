@@ -922,3 +922,94 @@ class CancelLeaveRequestTests(TestCase):
             ))
         
         self.assertEqual(response.status_code, 405)
+
+        
+class RemoveMemberTests(TestCase):
+    
+    def setUo(self):
+        
+        self.admin_user = User.objects.create_user(
+            username="admin",
+            password="testpass123"
+        )
+        
+        self.admin_profile = JournalistProfile.objects.create(
+            user=self.admin_user
+        )
+        
+        self.member_user = User.objects.create_user(
+            username="member",
+            password="testpass123"
+        )
+        
+        self.member_profile = JournalistProfile.objects.create(
+            user=self.member_user
+        )
+        
+        self.publisher = Publisher.objects.create(name="Test Publisher")
+        
+        self.member_membership = PublisherMembership.objects.create(
+            journalist=self.member_profile,
+            publisher=self.publisher,
+            role="journalist",
+            status="active"
+        )
+        
+        self.url = reverse(
+            "organisations:remove_member",
+            kwargs={"pk": self.publisher.pk,
+                    "membership_id": self.member_membership.pk
+                    })
+        
+    def test_admin_can_remove_active_member(self):
+            
+        self.client.force_login(self.admin_user)
+
+        response = self.client.post(self.url)
+
+        self.member_membership.refresh_from_db()
+
+        self.assertRedirects(response, reverse(
+            "organisations:publisher_members",
+            kwargs={"pk": self.publisher.pk})
+        )
+        
+        self.assertEqual(self.member_membership.status, "inactive")
+        self.assertIsNotNone(self.member_membership.left_at)
+        self.assertEqual(self.member_membership.pending_request, "join")
+
+    def test_admin_can_remove_another_admin_if_another_admin_exists(self):
+        
+        another_admin_user = User.objects.create_user(
+            username="another_admin",
+            password="testpass123"
+        )
+        
+        another_admin_profile = JournalistProfile.objects.create(
+            user=another_admin_user
+        )
+
+        another_admin_membership = PublisherMembership.objects.create(
+            journalist=another_admin_profile,
+            publisher=self.publisher,
+            role="admin",
+            status="active"
+        )
+
+        self.client.force_login(self.admin_user)
+
+        url = reverse(
+            "organisations:remove_member",
+            kwargs={"pk": self.publisher.pk,
+                    "membership_id": another_admin_membership.pk})
+
+        response = self.client.post(url)
+
+        another_admin_membership.refresh_from_db()
+
+        self.assertRedirects(response,
+                             reverse("organisations:publisher_members",
+                                     kwargs={"pk": self.publisher.pk}
+                                     ))
+        
+        self.assertEqual(another_admin_membership.status, "inactive")
