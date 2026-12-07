@@ -813,7 +813,7 @@ class CancelLeaveRequestTests(TestCase):
         
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url,
-                        reverse("organisations:my_membership_requests"))
+                         reverse("organisations:my_membership_requests"))
         
         self.membership_request.refresh_from_db()
         self.membership.refresh_from_db()
@@ -926,7 +926,7 @@ class CancelLeaveRequestTests(TestCase):
         
 class RemoveMemberTests(TestCase):
     
-    def setUo(self):
+    def setUp(self):
         
         self.admin_user = User.objects.create_user(
             username="admin",
@@ -947,6 +947,13 @@ class RemoveMemberTests(TestCase):
         )
         
         self.publisher = Publisher.objects.create(name="Test Publisher")
+        
+        self.admin_membership = PublisherMembership.objects.create(
+            journalist=self.admin_profile,
+            publisher=self.publisher,
+            role="admin",
+            status="active"
+        )
         
         self.member_membership = PublisherMembership.objects.create(
             journalist=self.member_profile,
@@ -969,11 +976,15 @@ class RemoveMemberTests(TestCase):
 
         self.member_membership.refresh_from_db()
 
-        self.assertRedirects(response, reverse(
-            "organisations:publisher_members",
-            kwargs={"pk": self.publisher.pk})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.url,
+            reverse(
+                "organisations:publisher_members",
+                kwargs={"pk": self.publisher.pk}
+            )
         )
-        
+                
         self.assertEqual(self.member_membership.status, "inactive")
         self.assertIsNotNone(self.member_membership.left_at)
         self.assertEqual(self.member_membership.pending_request, "join")
@@ -1013,3 +1024,156 @@ class RemoveMemberTests(TestCase):
                                      ))
         
         self.assertEqual(another_admin_membership.status, "inactive")
+
+    def test_admin_cannot_remove_last_active_admin(self):
+        
+        self.client.force_login(self.admin_user)
+
+        url = reverse(
+            "organisations:remove_member",
+            kwargs={
+                "pk": self.publisher.pk,
+                "membership_id": self.admin_membership.pk
+            }
+        )
+
+        response = self.client.post(url)
+
+        self.admin_membership.refresh_from_db()
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.url,
+            reverse(
+                "organisations:publisher_members",
+                kwargs={"pk": self.publisher.pk}
+                    )
+                )
+        
+        self.assertEqual(self.admin_membership.status, "active")
+        self.assertIsNone(self.admin_membership.left_at)
+        
+    def test_non_admin_cannot_remove_member(self):
+        
+        non_admin_user = User.objects.create_user(
+            username="non_admin",
+            password="testpass123"
+        )
+        
+        non_admin_profile = JournalistProfile.objects.create(user=non_admin_user)
+
+        PublisherMembership.objects.create(
+            journalist=non_admin_profile,
+            publisher=self.publisher,
+            role="journalist",
+            status="active"
+        )
+
+        self.client.force_login(non_admin_user)
+
+        response = self.client.post(self.url)
+
+        self.member_membership.refresh_from_db()
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.url,
+            reverse(
+                "organisations:publisher_members",
+                kwargs={"pk": self.publisher.pk}
+                )
+            )
+        
+        self.assertEqual(self.member_membership.status, "active")
+        
+    def test_user_without_journalist_profile_cannot_remove_member(self):
+        
+        user_without_profile = User.objects.create_user(
+            username="no_profile",
+            password="testpass123"
+        )
+
+        self.client.force_login(user_without_profile)
+
+        response = self.client.post(self.url)
+
+        self.member_membership.refresh_from_db()
+
+        self.assertEqual(
+            response.status_code, 302
+        )
+        self.assertEqual(
+            response.url,
+            reverse(
+                "organisations:publisher_detail",
+                kwargs={"pk": self.publisher.pk}
+            )
+        )
+                
+        self.assertEqual(self.member_membership.status, "active")
+        
+    def test_admin_cannot_remove_membership_from_another_publisher(self):
+        
+        other_publisher = Publisher.objects.create(name="Other Publisher")
+
+        other_user = User.objects.create_user(
+            username="other_member",
+            password="testpass123"
+        )
+        
+        other_profile = JournalistProfile.objects.create(user=other_user)
+
+        other_membership = PublisherMembership.objects.create(
+            journalist=other_profile,
+            publisher=other_publisher,
+            role="journalist",
+            status="active"
+        )
+
+        self.client.force_login(self.admin_user)
+
+        url = reverse("organisations:remove_member", kwargs={
+                "pk": self.publisher.pk,
+                "membership_id": other_membership.pk
+            }
+        )
+
+        response = self.client.post(url)
+
+        other_membership.refresh_from_db()
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse(
+                "organisations:publisher_members",
+                kwargs={"pk": self.publisher.pk}
+            )
+        )
+
+        self.assertEqual(other_membership.status, "active")
+        
+    def test_admin_cannot_remove_nonexistent_membership(self):
+        
+        self.client.force_login(self.admin_user)
+
+        url = reverse("organisations:remove_member", kwargs={
+                "pk": self.publisher.pk,
+                "membership_id": 99999
+            }
+        )
+
+        response = self.client.post(url)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url,
+                         reverse("organisations:publisher_members", 
+                                 kwargs={"pk": self.publisher.pk})
+                         )
+
+    def test_get_request_is_not_allowed(self):
+        
+        self.client.force_login(self.admin_user)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 405)
+        

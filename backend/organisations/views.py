@@ -700,24 +700,24 @@ def remove_member(request, pk, membership_id):
     if journalist_profile is None:
         messages.error(request, "you must have a journalist profile.")
         
-        return redirect("publisher_detail", pk=pk)
+        return redirect("organisations:publisher_detail", pk=pk)
     
     try:
         with transaction.atomic():
             
             publisher = Publisher.objects.select_for_update().get(pk=pk)
             
-            admin_membership = PublisherMembership.objects.select_for_update.filter(
+            admin_membership = PublisherMembership.objects.select_for_update().filter(
                 journalist=journalist_profile,
                 publisher=publisher,
                 role="admin",
                 status="active"
-            ).first()
+                ).first()
             
             if admin_membership is None:
                 messages.error(request, "only publisher admins can remove members.")
                 
-                return redirect("publisher_members", pk=pk)
+                return redirect("organisations:publisher_members", pk=pk)
             
             membership = PublisherMembership.objects.select_for_update().filter(
                 pk=membership_id,
@@ -728,7 +728,7 @@ def remove_member(request, pk, membership_id):
             if membership is None:
                 messages.error(request, "membership not found")
                 
-                return redirect("publisher_members", pk=pk)
+                return redirect("organisations:publisher_members", pk=pk)
             
             if membership.role == "admin":
                 
@@ -739,9 +739,9 @@ def remove_member(request, pk, membership_id):
             ).exclude(pk=membership.pk).exists()
                 
                 if not other_admin_exists:
-                    messages.error(request, "last active admin cannot be removed", pk=pk)
+                    messages.error(request, "last active admin cannot be removed")
                     
-                    return redirect("publisher_members", pk=pk)
+                    return redirect("organisations:publisher_members", pk=pk)
                 
             membership.status = "inactive"
             membership.left_at = timezone.now()
@@ -754,7 +754,7 @@ def remove_member(request, pk, membership_id):
     except Publisher.DoesNotExist:
         messages.error(request, "publisher not found.")
         
-    return redirect("publisher_members", pk=pk)
+    return redirect("organisations:publisher_members", pk=pk)
 
 
 @login_required
@@ -770,7 +770,7 @@ def my_publisher_memberships(request):
     memberships = PublisherMembership.objects.filter(
         journalist=journalist_profile).select_related("publisher").order_by("-joined_at")
 
-    return render(request, "my_publisher_membership.html", {"memberships": memberships})
+    return render(request, "organisations/my_publisher_membership.html", {"memberships": memberships})
 
 
 @login_required
@@ -792,7 +792,8 @@ def my_membership_requests(request):
         "reviewed_by__user",
     ).order_by("-requested_at")
 
-    return render(request, "my_membership_requests", {"membership_requests": membership_requests})
+    return render(request, "organisations/my_membership_requests",
+                  {"membership_requests": membership_requests})
 
 
 @login_required
