@@ -423,6 +423,21 @@ class PublisherMembershipRequestTests(TestCase):
         self.assertQuerySetEqual(response.context["membership_requests"],
                                  [self.join_request])
         
+    def test_leave_requests_filter_displays_only_pending_leave_requests(self):
+
+        self.client.login(
+            username="publisher_admin",
+            password="testpassword123"
+        )
+
+        response = self.client.get(self.url, {"status": "leave_requests"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["membership_status"], "leave_requests")
+        self.assertEqual(
+            list(response.context["memberships"]),
+            [self.leave_membership]
+        )
         
     def test_publisher_is_in_context(self):
         

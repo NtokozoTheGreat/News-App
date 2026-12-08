@@ -149,7 +149,7 @@ def publisher_members(request, pk):
     memberships = publisher.memberships.select_related("journalist", "journalist__user")
     
     if membership_status == "leave_requests":
-        memberships = memberships.filter(request__request_type="leave", requests__status="pending").distinct()
+        memberships = memberships.filter(request__request_type="leave", request__status="pending").distinct()
     
     elif membership_status != "all":
         memberships = memberships.filter(status=membership_status)
