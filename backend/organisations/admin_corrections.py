@@ -150,7 +150,7 @@ def administrative_correction_history(request):
         "date_to": date_to,
         }
     
-    return render(request, "administrative_corrections/administrative_correction_hisory.html", context)
+    return render(request, "administrative_corrections/administrative_correction_history.html", context)
     
     
 @user_passes_test(lambda user: user.is_superuser)
@@ -354,5 +354,4 @@ def administrative_correction_reversal_history(request):
     }
 
     return render(request, "administrative_corrections/administrative_correction_reversal_history.html", context)
-
 
