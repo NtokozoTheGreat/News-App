@@ -65,7 +65,7 @@ def create_administrative_correction(request):
                             
                     messages.success(request, "administrative correction completed successfully.")
                     
-                    return redirect("administravtive_correction_history")
+                    return redirect("administrative_corrections/administrative_correction_history")
                         
                 except Publisher.DoesNotExist:
                     form.add_error("membership", "the publisher associated with this membership no longer exists.")
@@ -80,7 +80,7 @@ def create_administrative_correction(request):
             
         form = AdiministrativeCorrectionForm()
             
-    return render(request, "create_administravtive_correction.html", {"form": form})
+    return render(request, "administrative_corrections/create_administrative_correction.html", {"form": form})
 
 
 @user_passes_test(lambda user: user.is_superuser)
@@ -150,7 +150,7 @@ def administrative_correction_history(request):
         "date_to": date_to,
         }
     
-    return render(request, "administrative_correction_hisory.html", context)
+    return render(request, "administrative_corrections/administrative_correction_hisory.html", context)
     
     
 @user_passes_test(lambda user: user.is_superuser)
@@ -160,12 +160,11 @@ def administrative_correction_detail(request, pk):
         "corrected_by",
         "membership",
         "membership__publisher",
-        "membership__journalist__user"
-    ),pk=pk)
+        "membership__journalist__user"), pk=pk)
     
     context = {"correction": corrrection}
     
-    return render(request, "administrative_correction_detail.html", context)
+    return render(request, "administrative_corrections/administrative_correction_detail.html", context)
 
 
 @user_passes_test(lambda user: user.is_superuser)
@@ -174,9 +173,9 @@ def reverse_administrative_correction(request, pk):
     correction = get_object_or_404(AdministrativeCorrection, pk=pk)
     
     if correction.membership_id is None:
-        messages.error(reqest, "The membership asssociated with this correction no longer exists")
+        messages.error(request, "The membership asssociated with this correction no longer exists")
         
-        return redirect("admininstrative_correction_deatil", pk=pk)
+        return redirect("administrative_corrections:admininstrative_correction_deatil", pk=pk)
     
     if request.method == "POST":
         
@@ -255,7 +254,7 @@ def reverse_administrative_correction(request, pk):
                         
                     messages.success(request, "Administrative correction reversed successfully.")
                     
-                    return redirect("administrative_correction_detail", pk=pk)
+                    return redirect("administrative_corrections:administrative_correction_detail", pk=pk)
 
                 except AdministrativeCorrection.DoesNotExist:
                     form.add_error(None, "The administrative correction could not be found.")
@@ -272,7 +271,7 @@ def reverse_administrative_correction(request, pk):
     else:
         form = AdmininstrativeCorrectionReversalForm()
         
-    return render(request, "reverse_administrative_correction.html", {
+    return render(request, "administrative_corrections/reverse_administrative_correction.html", {
         "form": form,
         "correction": get_object_or_404(
             AdministrativeCorrection, pk=pk
@@ -354,4 +353,6 @@ def administrative_correction_reversal_history(request):
         "date_error": date_error
     }
 
-    return render(request, "administrative_correction_reversal_history.html", context)
+    return render(request, "administrative_corrections/administrative_correction_reversal_history.html", context)
+
+

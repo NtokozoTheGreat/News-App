@@ -62,8 +62,8 @@ def apply_membership_correction(membership, field_corrected, new_value):
 def validate_active_admin_rule(membership, fields_corrected, new_value):
     
     removes_admin = (membership.role == "admin" and membership.status == "active" and (
-        fields_corrected == "role" and new_value != "admin"
-    ) or (fields_corrected == "status and new_value" != "active"))
+        (fields_corrected == "role" and new_value != "admin") or (
+            fields_corrected == "status and new_value" != "active")))
     
     if not removes_admin:
         return
