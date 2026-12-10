@@ -51,6 +51,33 @@ class CreateAdministrativeCorrectionTests(TestCase):
 
         self.url = reverse("organisations:create_administrative_correction")
         
+    def create_correction(
+        self,
+        membership=None,
+        field_corrected="role",
+        previous_value="journalist",
+        new_value="editor",
+        reason="Testing administrative correction.",
+        corrected_by=None
+    ):
+        membership = membership or self.journalist_membership
+        corrected_by = corrected_by or self.superuser
+
+        return AdministrativeCorrection.objects.create(
+            membership=membership,
+            membership_reference=(
+                f"membership #{membership.pk} - "
+                f"{membership.journalist.user.username} at {membership.publisher.name}"
+            ),
+            publisher_reference=membership.publisher.name,
+            journalist_reference=membership.journalist.user.username,
+            field_corrected=field_corrected,
+            previous_value=previous_value,
+            new_value=new_value,
+            reason=reason,
+            corrected_by=corrected_by
+        )
+    
     def test_anonymous_user_is_redirected_to_login(self):
         
         response = self.client.get(self.url)
@@ -222,65 +249,22 @@ class CreateAdministrativeCorrectionTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(AdministrativeCorrection.objects.count(), 0)
-
-       
-class AdministrativeCorrectionHistoryTests(TestCase):
-    
-    def setUp(self):
-        
-        self.superuser = User.objects.create_superuser(
-            username="superadmin",
-            email="superadmin@example.com",
-            password="testpassword123"
-        )
-        
-        self.admin_user = User.objects.create_user(
-            username="publisheradmin",
-            password="testpassword123"
-        )
-        
-        self.journalist_user = User.objects.create_user(
-            username="journalist",
-            password="testpassword123"
-        )
-        
-        self.admin_profile = JournalistProfile.objects.create(user=self.admin_user)
-        
-        self.journalist_profile = JournalistProfile.objects.create(user=self.journalist_user)
-
-        self.publisher = Publisher.objects.create(name="Test Publisher")
-
-        self.admin_membership = PublisherMembership.objects.create(
-            journalist=self.admin_profile,
-            publisher=self.publisher,
-            role="admin",
-            status="active"
-        )
-        
-        self.journalist_membership = PublisherMembership.objects.create(
-            journalist=self.journalist_profile,
-            publisher=self.publisher,
-            role="journalist",
-            status="active"
-        )
-        
-        self.url = reverse("organisations:administrative_correction_history")
         
     def test_cannot_correct_nonexistent_membership(self):
-
-        self.client.login(username="superadmin", password="testpassword123")
-
-        response = self.client.post(self.url, {
-            "membership": 99999,
-            "field_corrected": "role",
-            "new_value": "editor",
-            "reason": "Testing nonexistent membership."
-        })
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(AdministrativeCorrection.objects.count(), 0)
-        self.assertTrue(response.context["form"].has_error("membership"))
-        
+    
+            self.client.login(username="superadmin", password="testpassword123")
+    
+            response = self.client.post(self.url, {
+                "membership": 99999,
+                "field_corrected": "role",
+                "new_value": "editor",
+                "reason": "Testing nonexistent membership."
+            })
+    
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(AdministrativeCorrection.objects.count(), 0)
+            self.assertTrue(response.context["form"].has_error("membership"))
+            
     def test_cannot_correct_inactive_membership(self):
 
         self.client.login(username="superadmin", password="testpassword123")
@@ -365,8 +349,8 @@ class AdministrativeCorrectionHistoryTests(TestCase):
         correction = AdministrativeCorrection.objects.get()
 
         self.assertEqual(correction.membership_reference,
-                         f"membership #{self.journalist_membership.pk} - journalist at Test Publisher"
-                         )
+                            f"membership #{self.journalist_membership.pk} - journalist at Test Publisher"
+                            )
         
         self.assertEqual(correction.publisher_reference, "Test Publisher")
         self.assertEqual(correction.journalist_reference, "journalist")    
@@ -406,3 +390,231 @@ class AdministrativeCorrectionHistoryTests(TestCase):
         self.assertEqual(self.journalist_membership.role, "journalist")
         self.assertEqual(self.journalist_membership.status, "active")
         self.assertEqual(AdministrativeCorrection.objects.count(), 0)
+
+       
+class AdministrativeCorrectionHistoryTests(TestCase):
+    
+    def setUp(self):
+        
+        self.superuser = User.objects.create_superuser(
+            username="superadmin",
+            email="superadmin@example.com",
+            password="testpassword123"
+        )
+        
+        self.admin_user = User.objects.create_user(
+            username="publisheradmin",
+            password="testpassword123"
+        )
+        
+        self.journalist_user = User.objects.create_user(
+            username="journalist",
+            password="testpassword123"
+        )
+        
+        self.admin_profile = JournalistProfile.objects.create(user=self.admin_user)
+        
+        self.journalist_profile = JournalistProfile.objects.create(user=self.journalist_user)
+
+        self.publisher = Publisher.objects.create(name="Test Publisher")
+
+        self.admin_membership = PublisherMembership.objects.create(
+            journalist=self.admin_profile,
+            publisher=self.publisher,
+            role="admin",
+            status="active"
+        )
+        
+        self.journalist_membership = PublisherMembership.objects.create(
+            journalist=self.journalist_profile,
+            publisher=self.publisher,
+            role="journalist",
+            status="active"
+        )
+        
+        self.url = reverse("organisations:administrative_correction_history")
+        
+    def create_correction(
+        self,
+        membership=None,
+        field_corrected="role",
+        previous_value="journalist",
+        new_value="editor",
+        reason="Testing administrative correction.",
+        corrected_by=None
+    ):
+        if membership is None:
+            membership = self.journalist_membership
+
+        if corrected_by is None:
+            corrected_by = self.superuser
+
+        return AdministrativeCorrection.objects.create(
+            membership=membership,
+            membership_reference=(
+                f"membership #{membership.pk} - "
+                f"{membership.journalist.user.username} "
+                f"at {membership.publisher.name}"
+            ),
+            publisher_reference=membership.publisher.name,
+            journalist_reference=membership.journalist.user.username,
+            field_corrected=field_corrected,
+            previous_value=previous_value,
+            new_value=new_value,
+            reason=reason,
+            corrected_by=corrected_by
+        )
+        
+    def test_anonymous_user_is_redirected_to_login(self):
+        
+        response = self.client.get(self.url)
+        
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.url,
+            "/accounts/login/?next=/organisations/administrative-corrections/"
+        )
+        
+    def test_non_superuser_cannnot_access_history(self):
+        
+        self.client.login(username="publisheradmin", password="testpassword123")
+        
+        response = self.client.get(self.url)
+        
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("accounts/login", response.url)
+        self.client.login(username="superadmin", password="testpassword123")
+    
+    def test_superuser_can_access_history(self):
+
+        self.client.login(username="superadmin", password="testpassword123")
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("corrections", response.context)
+        
+    def test_empty_history_displays_correctly(self):
+
+        self.client.login(username="superadmin", password="testpassword123")
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["corrections"].count(), 0)
+        
+    def test_all_corrections_are_displayed(self):
+
+        self.create_correction()
+        self.create_correction(
+            field_corrected="status",
+            previous_value="active",
+            new_value="pending"
+        )
+
+        self.client.login(username="superadmin", password="testpassword123")
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["corrections"].count(), 2)
+    
+    def test_search_by_membership_reference(self):
+
+        correction = self.create_correction()
+
+        self.client.login(
+            username="superadmin",
+            password="testpassword123"
+        )
+
+        response = self.client.get(self.url, {
+            "search": f"membership #{correction.membership.pk}"
+        })
+
+        self.assertEqual(response.context["corrections"].count(), 1)
+        
+    def test_search_by_journalist_username(self):
+
+        self.create_correction()
+
+        self.client.login(
+            username="superadmin",
+            password="testpassword123"
+        )
+
+        response = self.client.get(self.url, {"search": "journalist"})
+
+        self.assertEqual(response.context["corrections"].count(), 1)    
+
+    def test_search_by_reason(self):
+
+        self.create_correction(reason="Investigating an incorrect role.")
+
+        self.client.login(username="superadmin", password="testpassword123")
+
+        response = self.client.get(self.url, {"search": "incorrect role"})
+
+        self.assertEqual(response.context["corrections"].count(), 1)
+        
+    def test_filter_by_field_corrected(self):
+
+        self.create_correction(field_corrected="role")
+        self.create_correction(
+            field_corrected="status",
+            previous_value="active",
+            new_value="pending"
+        )
+
+        self.client.login(username="superadmin", password="testpassword123")
+
+        response = self.client.get(self.url, {"field_corrected": "status"})
+
+        self.assertEqual(response.context["corrections"].count(), 1)
+        self.assertEqual(response.context["corrections"].first().field_corrected, "status")
+        
+    def test_filter_by_publisher(self):
+
+        self.create_correction()
+
+        self.client.login(username="superadmin", password="testpassword123")
+
+        response = self.client.get(self.url, {"publisher": "Test Publisher"})
+
+        self.assertEqual(response.context["corrections"].count(), 1)
+        
+    def test_filter_by_journalist(self):
+
+        self.create_correction()
+
+        self.client.login(username="superadmin", password="testpassword123")
+
+        response = self.client.get(self.url, {"journalist": "journalist"})
+
+        self.assertEqual(response.context["corrections"].count(), 1)
+    
+    def test_filter_by_corrected_by(self):
+
+        self.create_correction()
+
+        self.client.login(username="superadmin", password="testpassword123")
+
+        response = self.client.get(self.url, {
+            "corrected_by": self.superuser.pk
+        })
+
+        self.assertEqual(response.context["corrections"].count(), 1)
+        
+    def test_filter_by_end_date(self):
+
+        correction = self.create_correction()
+
+        self.client.login(username="superadmin", password="testpassword123")
+
+        response = self.client.get(self.url, {
+            "date_to": correction.created_at.date().isoformat()
+        })
+
+        self.assertEqual(response.context["corrections"].count(), 1)
+        
+    
