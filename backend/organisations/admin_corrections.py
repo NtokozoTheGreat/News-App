@@ -354,4 +354,3 @@ def administrative_correction_reversal_history(request):
     }
 
     return render(request, "administrative_corrections/administrative_correction_reversal_history.html", context)
-
