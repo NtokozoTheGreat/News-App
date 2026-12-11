@@ -618,7 +618,7 @@ class AdministrativeCorrectionHistoryTests(TestCase):
         self.assertEqual(response.context["corrections"].count(), 1)
         
     
-class AdministrativeCorrectionDetailTests(TestCase):
+class AdministrativeCorrectionReversalHistoryTests(TestCase):
     
     def setUp(self):
         
@@ -738,3 +738,110 @@ class AdministrativeCorrectionDetailTests(TestCase):
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, 404)
+        
+
+class administrativeCorrectionReversalHistoryTests(TestCase):
+    
+    def setUp(self):
+    
+        self.superuser = User.objects.create_superuser(
+            username="superadmin",
+            email="superadmin@example.com",
+            password="testpassword123"
+        )
+        
+        self.admin_user = User.objects.create_user(
+            username="publisheradmin",
+            password="testpassword123"
+        )
+        
+        self.journalist_user = User.objects.create_user(
+            username="journalist",
+            password="testpassword123"
+        )
+        
+        self.admin_profile = JournalistProfile.objects.create(user=self.admin_user)
+        
+        self.admin_membership = PublisherMembership.objects.create(
+            journalist=self.admin_profile,
+            publisher=self.publisher,
+            role="admin",
+            status="active"
+        )
+        
+        self.journalist_membership = PublisherMembership.objects.create(
+            journalist=self.journalist_profile,
+            publisher=self.publisher,
+            role="journalist",
+            status="active"
+        )
+        
+        self.correction = AdministrativeCorrection.objects.create(
+            membership=self.journalist_membership,
+            membership_reference="journalist at Test Publisher",
+            publisher_reference=self.publisher.name,
+            journalist_reference=self.journalist_user.username,
+            field_corrected="role",
+            previous_value="journalist",
+            new_value="editor",
+            reason="Testing administrative correction.",
+            corrected_by=self.superuser
+        )
+        
+        self.reversal = AdministrativeCorrectionReversal.objects.create(
+            original_correction=self.correction,
+            membership=self.journalist_membership,
+            membership_reference="journalist at Test Publisher",
+            publisher_reference=self.publisher.name,
+            journalist_reference=self.journalist_user.username,
+            field_corrected="role",
+            previous_value="editor",
+            restored_value="journalist",
+            reason="Testing administrative correction reversal.",
+            reversed_by=self.superuser
+        )
+        
+        self.url = reverse(
+            "organisations:administrative_correction_reversal_history"
+        )
+
+    def test_anonymous_user_is_redirected_to_login(self):
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("login", response.url)
+    
+    def test_non_superuser_cannot_access_reversal_history(self):
+
+        self.client.login(
+            username="publisheradmin",
+            password="testpassword123"
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("login", response.url)
+        
+    def test_superuser_can_access_reversal_history(self):
+
+        self.client.login(
+            username="superadmin",
+            password="testpassword123"
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        
+    def test_reversal_records_are_displayed(self):
+
+        self.client.login(
+            username="superadmin",
+            password="testpassword123"
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertIn(self.reversal, response.context["reversals"])
