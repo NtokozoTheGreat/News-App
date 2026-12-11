@@ -845,3 +845,134 @@ class administrativeCorrectionReversalHistoryTests(TestCase):
         response = self.client.get(self.url)
 
         self.assertIn(self.reversal, response.context["reversals"])
+        
+    def test_search_filters_reversals(self):
+
+        self.client.login(
+            username="superadmin",
+            password="testpassword123"
+        )
+
+        search_terms = [
+            "journalist at Test Publisher",
+            "Test Publisher",
+            "journalist",
+            "Testing administrative correction reversal."
+        ]
+
+        for term in search_terms:
+
+            response = self.client.get(
+                self.url,
+                {"search": term}
+            )
+
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(self.reversal, response.context["reversals"])
+            
+    def test_filter_by_original_correction(self):
+
+        self.client.login(
+            username="superadmin",
+            password="testpassword123"
+        )
+
+        response = self.client.get(
+            self.url,
+            {"original_correction": self.correction.pk}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(self.reversal, response.context["reversals"])
+        
+    def test_filter_by_reversed_by(self):
+
+        self.client.login(
+            username="superadmin",
+            password="testpassword123"
+        )
+
+        response = self.client.get(
+            self.url,
+            {"reversed_by": self.superuser.pk}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(self.reversal, response.context["reversals"])
+        
+    def test_filter_by_date_range(self):
+
+        self.client.login(
+            username="superadmin",
+            password="testpassword123"
+        )
+
+        reversal_date = self.reversal.created_at.date()
+
+        response = self.client.get(
+            self.url,
+            {
+                "date_from": reversal_date.isoformat(),
+                "date_to": reversal_date.isoformat()
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(self.reversal, response.context["reversals"])
+        
+    def test_invalid_start_date_returns_error(self):
+
+        self.client.login(
+            username="superadmin",
+            password="testpassword123"
+        )
+
+        response = self.client.get(
+            self.url,
+            {"date_from": "invalid-date"}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["date_error"],
+            "invalid start date"
+        )
+        
+    def test_invalid_end_date_returns_error(self):
+
+        self.client.login(
+            username="superadmin",
+            password="testpassword123"
+        )
+
+        response = self.client.get(
+            self.url,
+            {"date_to": "invalid-date"}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["date_error"],
+            "Invalid end date"
+        )
+        
+    def test_start_date_cannot_be_later_than_end_date(self):
+
+        self.client.login(
+            username="superadmin",
+            password="testpassword123"
+        )
+
+        response = self.client.get(
+            self.url,
+            {
+                "date_from": "2026-12-10",
+                "date_to": "2026-12-01"
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["date_error"],
+            "The start date cannot be later than the end date."
+        )
