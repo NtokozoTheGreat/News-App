@@ -1,0 +1,31 @@
+
+{% block content %}
+<h1>Reverse Administrative Correction</h1>
+
+<p>
+    You are about to reverse an administrative correction.
+</p>
+
+<div>
+    <h3>Correction details</h3>
+    <p>Publisher: {{ correction.publisher_reference }}</p>
+    <p>Journalist: {{ correction.journalist_reference }}</p>
+    <p>Field corrected: {{ correction.field_corrected }}</p>
+    <p>Previous value: {{ correction.previous_value }}</p>
+    <p>New value: {{ correction.new_value }}</p>
+</div>
+
+<form method="POST">
+    {% csrf_token %}
+
+    {{ form.non_field_errors }}
+
+    {{ form.as_p }}
+
+    <button type="submit">Confirm Reversal</button>
+</form>
+
+<a href="{% url 'organisations:administrative_correction_detail' correction.pk %}">
+    Cancel
+</a>
+{% endblock %}

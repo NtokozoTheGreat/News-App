@@ -175,7 +175,7 @@ def reverse_administrative_correction(request, pk):
     if correction.membership_id is None:
         messages.error(request, "The membership asssociated with this correction no longer exists")
         
-        return redirect("administrative_corrections:admininstrative_correction_deatil", pk=pk)
+        return redirect("organisations:admininstrative_correction_deatil", pk=pk)
     
     if request.method == "POST":
         
@@ -254,7 +254,7 @@ def reverse_administrative_correction(request, pk):
                         
                     messages.success(request, "Administrative correction reversed successfully.")
                     
-                    return redirect("administrative_corrections:administrative_correction_detail", pk=pk)
+                    return redirect("organisations:administrative_correction_detail", pk=pk)
 
                 except AdministrativeCorrection.DoesNotExist:
                     form.add_error(None, "The administrative correction could not be found.")
@@ -354,5 +354,4 @@ def administrative_correction_reversal_history(request):
     }
 
     return render(request, "administrative_corrections/administrative_correction_reversal_history.html", context)
-
 
