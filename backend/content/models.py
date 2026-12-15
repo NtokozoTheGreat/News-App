@@ -119,131 +119,55 @@ class Article(models.Model):
     STATUS_CHOICES = [
         ("draft", "Draft"),
         ("review", "Under Review"),
+        ("changes_requested", "Changes_Requested")
         ("approved", "Approved"),
         ("published", "Published"),
     ]
 
-    title = models.CharField(
-        max_length=255
-    )
+    title = models.CharField(max_length=255)
 
-    slug = models.SlugField(
-        unique=True,
-        blank=True
-    )
+    slug = models.SlugField(unique=True, blank=True)
 
-    summary = models.TextField(
-        blank=True
-    )
+    summary = models.TextField(blank=True)
 
     section_1 = models.TextField()
 
-    section_2 = models.TextField(
-        blank=True
-    )
+    section_2 = models.TextField(blank=True)
 
-    image_count = models.PositiveSmallIntegerField(
-        choices=IMAGE_COUNT_CHOICES,
-        default=1
-    )
+    image_count = models.PositiveSmallIntegerField(choices=IMAGE_COUNT_CHOICES,default=1)
 
-    layout = models.CharField(
-        max_length=1,
-        choices=LAYOUT_CHOICES,
-        default="a"
-    )
+    layout = models.CharField(max_length=1, choices=LAYOUT_CHOICES, default="a")
 
-    image_1 = models.ImageField(
-        upload_to="uploads/articles/",
-        blank=True,
-        null=True
-    )
+    image_1 = models.ImageField(upload_to="uploads/articles/", blank=True, null=True)
 
-    image_2 = models.ImageField(
-        upload_to="uploads/articles/",
-        blank=True,
-        null=True
-    )
+    image_2 = models.ImageField(upload_to="uploads/articles/", blank=True, null=True)
 
-    image_3 = models.ImageField(
-        upload_to="uploads/articles/",
-        blank=True,
-        null=True
-    )
+    image_3 = models.ImageField(upload_to="uploads/articles/", blank=True, null=True)
 
-    journalist = models.ForeignKey(
-        "users.JournalistProfile",
-        on_delete=models.SET_NULL,
-        null=True,
-        related_name="articles"
-    )
+    journalist = models.ForeignKey("users.JournalistProfile", on_delete=models.SET_NULL, null=True, related_name="articles")
 
-    publisher_membership = models.ForeignKey(
-        "organisations.PublisherMembership",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="articles"
-    )
+    publisher_membership = models.ForeignKey("organisations.PublisherMembership", on_delete=models.SET_NULL, null=True, blank=True, related_name="articles")
 
-    publishing_role_snapshot = models.CharField(
-        max_length=20,
-        blank=True,
-        null=True,
-        editable=False
-    )
+    publishing_role_snapshot = models.CharField(max_length=20, blank=True, null=True, editable=False)
 
-    category = models.ForeignKey(
-        Category,
-        on_delete=models.SET_NULL,
-        null=True,
-        related_name="articles"
-    )
+    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, related_name="articles")
 
-    region = models.ForeignKey(
-        Region,
-        on_delete=models.SET_NULL,
-        null=True,
-        related_name="articles"
-    )
+    region = models.ForeignKey(Region, on_delete=models.SET_NULL, null=True, related_name="articles")
 
 
-    status = models.CharField(
-        max_length=20,
-        choices=STATUS_CHOICES,
-        default="draft"
-    )
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
 
-    reviewed_by = models.ForeignKey(
-        "organisations.PublisherMembership",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="reviewed_articles"
-    )
+    reviewed_by = models.ForeignKey("organisations.PublisherMembership", on_delete=models.SET_NULL, null=True, blank=True, related_name="reviewed_articles")
 
-    submitted_at = models.DateTimeField(
-        null=True,
-        blank=True
-    )
+    submitted_at = models.DateTimeField(null=True, blank=True)
 
-    approved_at = models.DateTimeField(
-        null=True,
-        blank=True
-    )
+    approved_at = models.DateTimeField(null=True, blank=True)
 
-    published_at = models.DateTimeField(
-        null=True,
-        blank=True
-    )
+    published_at = models.DateTimeField(null=True, blank=True)
 
-    created_at = models.DateTimeField(
-        auto_now_add=True
-    )
+    created_at = models.DateTimeField(auto_now_add=True)
 
-    updated_at = models.DateTimeField(
-        auto_now=True
-    )
+    updated_at = models.DateTimeField(auto_now=True)
 
     def clean(self):
 
@@ -324,6 +248,37 @@ class Article(models.Model):
     def __str__(self):
         return self.title
 
+
+class ArtcicleReview(models.Model):
+    
+    DECISION_CHOICES = [
+        ("changes_requested", "Changes Requested"),
+        ("approved", "Approved"),
+    ]
+
+    article = models.ForeignKey(Article, on_delete=models.CASCADE, related_name="reviews")
+
+    reviewer = models.ForeignKey("users.JournalistProfile", on_delete=models.SET_NULL, null=True, blank=True,related_name="article_reviews")
+
+    reviewer_membership = models.ForeignKey(
+        "organisations.PublisherMembership",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="article_reviews"
+    )
+
+    decision = models.CharField(max_length=20, choices=DECISION_CHOICES)
+
+    feedback = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return (
+            f"{self.article.title} - "
+            f"{self.get_decision_display()}"
+        )
 
 class Newsletter(models.Model):
 
