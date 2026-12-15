@@ -119,7 +119,7 @@ class Article(models.Model):
     STATUS_CHOICES = [
         ("draft", "Draft"),
         ("review", "Under Review"),
-        ("changes_requested", "Changes_Requested")
+        ("changes_requested", "Changes_Requested"),
         ("approved", "Approved"),
         ("published", "Published"),
     ]
@@ -146,7 +146,7 @@ class Article(models.Model):
 
     journalist = models.ForeignKey("users.JournalistProfile", on_delete=models.SET_NULL, null=True, related_name="articles")
 
-    publisher_membership = models.ForeignKey("organisations.PublisherMembership", on_delete=models.SET_NULL, null=True, blank=True, related_name="articles")
+    publisher_membership = models.ForeignKey("organisations.PublisherMembership", on_delete=models.PROTECT, null=True, blank=True, related_name="articles")
 
     publishing_role_snapshot = models.CharField(max_length=20, blank=True, null=True, editable=False)
 
@@ -154,14 +154,9 @@ class Article(models.Model):
 
     region = models.ForeignKey(Region, on_delete=models.SET_NULL, null=True, related_name="articles")
 
-
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
 
-    reviewed_by = models.ForeignKey("organisations.PublisherMembership", on_delete=models.SET_NULL, null=True, blank=True, related_name="reviewed_articles")
-
     submitted_at = models.DateTimeField(null=True, blank=True)
-
-    approved_at = models.DateTimeField(null=True, blank=True)
 
     published_at = models.DateTimeField(null=True, blank=True)
 
@@ -171,7 +166,6 @@ class Article(models.Model):
 
     def clean(self):
 
-        # Image validation
 
         if self.image_count >= 1 and not self.image_1:
             raise ValidationError(
@@ -201,8 +195,6 @@ class Article(models.Model):
             raise ValidationError(
                 "You selected a 2-image layout."
             )
-
-        # Publisher membership validation
 
         if (
             self.publisher_membership
@@ -249,10 +241,10 @@ class Article(models.Model):
         return self.title
 
 
-class ArtcicleReview(models.Model):
+class ArtcileReview(models.Model):
     
     DECISION_CHOICES = [
-        ("changes_requested", "Changes Requested"),
+        ("changes_requested", "Changes_Requested"),
         ("approved", "Approved"),
     ]
 
@@ -273,14 +265,74 @@ class ArtcicleReview(models.Model):
     feedback = models.TextField(blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
+    
+    def clean(self):
+
+        if not self.article_id:
+            raise ValidationError(
+                "A review must belong to an article."
+            )
+
+        if not self.reviewer_id:
+            raise ValidationError(
+                "A reviewer is required."
+            )
+
+        if not self.article.publisher_membership:
+
+            if self.reviewer != self.article.journalist:
+                raise ValidationError(
+                    "Independent journalists can only "
+                    "review their own articles."
+                )
+
+            if self.reviewer_membership:
+                raise ValidationError(
+                    "Independent reviews cannot have "
+                    "a publisher membership."
+                )
+
+        else:
+
+            if not self.reviewer_membership:
+                raise ValidationError(
+                    "A publisher membership is required "
+                    "to review publisher articles."
+                )
+
+            membership = self.reviewer_membership
+
+            if membership.journalist != self.reviewer:
+                raise ValidationError(
+                    "The reviewer and membership "
+                    "must belong to the same journalist."
+                )
+
+            if membership.publisher != self.article.publisher:
+                raise ValidationError(
+                    "The reviewer must belong to "
+                    "the article's publisher."
+                )
+
+            if not membership.can_review_articles():
+                raise ValidationError(
+                    "Only active editors and publisher "
+                    "admins can review publisher articles."
+                )
+
+        if self.decision == "changes_requested" and not self.feedback.strip():
+            raise ValidationError(
+                "Feedback is required when requesting changes."
+            )
 
     def __str__(self):
         return (
             f"{self.article.title} - "
-            f"{self.get_decision_display()}"
+            f"{self.get_decision_display()}-"
+            f"{self.created_at}"
         )
+        
 
-    
 class ArticlePublicationDecision(models.Model):
 
     DECISION_CHOICES = [
@@ -311,12 +363,70 @@ class ArticlePublicationDecision(models.Model):
     explanation = models.TextField(blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
+    
+    def clean(self):
+
+        if not self.article_id:
+            raise ValidationError(
+                "A publication decision must belong to an article."
+            )
+
+        if not self.decided_by_id:
+            raise ValidationError(
+                "The person making the decision is required."
+            )
+
+        if not self.article.publisher_membership:
+            raise ValidationError(
+                "Independent articles do not require "
+                "publisher publication decisions."
+            )
+
+        if not self.publisher_membership:
+            raise ValidationError(
+                "A publisher membership is required."
+            )
+
+        membership = self.publisher_membership
+
+        if membership.journalist != self.decided_by:
+            raise ValidationError(
+                "The decision maker and membership "
+                "must belong to the same journalist."
+            )
+
+        if membership.publisher != self.article.publisher:
+            raise ValidationError(
+                "The decision maker must belong to "
+                "the article's publisher."
+            )
+
+        if not membership.can_publish_articles():
+            raise ValidationError(
+                "Only an active publisher admin "
+                "can make publication decisions."
+            )
+
+        if self.article.status != "approved":
+            raise ValidationError(
+                "Only editorially approved articles "
+                "can receive publication decisions."
+            )
+
+        if (
+            self.decision == "declined"
+            and not self.explanation.strip()
+        ):
+            raise ValidationError(
+                "An explanation is required when declining publication."
+            )
 
     def __str__(self):
         return (
             f"{self.article.title} - "
             f"{self.get_decision_display()}"
         )
+
     
 class Newsletter(models.Model):
 
