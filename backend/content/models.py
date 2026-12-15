@@ -280,6 +280,44 @@ class ArtcicleReview(models.Model):
             f"{self.get_decision_display()}"
         )
 
+    
+class ArticlePublicationDecision(models.Model):
+
+    DECISION_CHOICES = [
+        ("published", "Published"),
+        ("declined", "Publication Declined"),
+    ]
+
+    article = models.ForeignKey(Article, on_delete=models.CASCADE, related_name="publication_decisions")
+
+    decided_by = models.ForeignKey(
+        "users.JournalistProfile",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="publication_decisions"
+    )
+
+    publisher_membership = models.ForeignKey(
+        "organisations.PublisherMembership",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="publication_decisions"
+    )
+
+    decision = models.CharField(max_length=20, choices=DECISION_CHOICES)
+
+    explanation = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return (
+            f"{self.article.title} - "
+            f"{self.get_decision_display()}"
+        )
+    
 class Newsletter(models.Model):
 
     title = models.CharField(

@@ -100,6 +100,12 @@ class PublisherMembership(models.Model):
         ]
         )
 
+    def can_publish_articles(self):
+        return (
+            self.status == "active"
+            and self.role == "admin"
+        )
+
     def can_manage_members(self):
         return (self.status == "active" and self.role == "admin")
 
