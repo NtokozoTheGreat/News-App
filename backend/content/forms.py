@@ -2,9 +2,15 @@
 from django import forms
 from django.core.exceptions import ValidationError
 from django.db.models import Q
-
-from .models import Article
+from .models import Article, Category
 from organisations.models import PublisherMembership
+
+
+class CategoryForm(forms.ModelForm):
+
+    class Meta:
+        model = Category
+        fields = ["name"]
 
 
 class ArticleForm(forms.ModelForm):
