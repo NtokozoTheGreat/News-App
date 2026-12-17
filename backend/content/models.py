@@ -80,15 +80,48 @@ class Category(models.Model):
 
 class Region(models.Model):
 
-    name = models.CharField(
-        max_length=100,
-        unique=True
-    )
+    REGION_TYPES = [
+        ("country", "Country"),
+        ("province", "Province"),
+        ("district_municipality", "District Municipality"),
+        ("local_municipality", "Local Municipality"),
+        ("metropolitan_municipality", "Metropolitan Municipality"),
+        ("main_place", "Main Place / City / Town"),
+        ("sub_place", "Sub-place / Locality")
+    ]
+    
+    name = models.CharField(max_length=100)
 
-    slug = models.SlugField(
-        unique=True,
-        blank=True
+    slug = models.SlugField(unique=True, blank=True)
+    
+    region_type = models.CharField(max_length=30, choices=REGION_TYPES, default="country")
+    
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="children"
     )
+    
+    source = models.CharField(max_length=50, blank=True)
+    
+    source_code = models.CharField(max_length=100, blank=True, null=True)
+    
+    is_active = models.BooleanField(default=True)
+    
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source", "source_code"],
+                condition=models.Q(
+                    source__gt="",
+                    source_code__gt=""
+                ),
+                name="unique_region_source_code"
+            )
+        ]
 
     def save(self, *args, **kwargs):
         if not self.slug:
@@ -98,6 +131,19 @@ class Region(models.Model):
             )
 
         super().save(*args, **kwargs)
+        
+    def clean(self):
+        super().clean()
+
+        parent = self.parent
+
+        while parent is not None:
+            if self.pk and parent.pk == self.pk:
+                raise ValidationError(
+                    "A region cannot be its own parent or descendant."
+                )
+
+            parent = parent.parent
 
     def __str__(self):
         return self.name
