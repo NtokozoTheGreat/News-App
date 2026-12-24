@@ -1,7 +1,7 @@
 from django.db import models
 from django.core.exceptions import ValidationError
 from django.utils.text import slugify
-
+from users.utils.validators import validate_image_upload
 # Create your models here.
 
 
@@ -184,11 +184,11 @@ class Article(models.Model):
 
     layout = models.CharField(max_length=1, choices=LAYOUT_CHOICES, default="a")
 
-    image_1 = models.ImageField(upload_to="uploads/articles/", blank=True, null=True)
+    image_1 = models.ImageField(upload_to="uploads/articles/", blank=True, null=True, validators=[validate_image_upload])
 
-    image_2 = models.ImageField(upload_to="uploads/articles/", blank=True, null=True)
+    image_2 = models.ImageField(upload_to="uploads/articles/", blank=True, null=True, validators=[validate_image_upload])
 
-    image_3 = models.ImageField(upload_to="uploads/articles/", blank=True, null=True)
+    image_3 = models.ImageField(upload_to="uploads/articles/", blank=True, null=True, validators=[validate_image_upload])
 
     journalist = models.ForeignKey("users.JournalistProfile", on_delete=models.SET_NULL, null=True, related_name="articles")
     
@@ -252,6 +252,24 @@ class Article(models.Model):
                 "The selected publisher membership "
                 "does not belong to this journalist."
             )
+            
+        if self.editor:
+            if not self.publisher_membership:
+                raise ValidationError(
+                    "Independent articles cannot have an assigned publisher editor."
+                )
+
+            editor_membership = self.publisher_membership.publisher.memberships.filter(
+                journalist=self.editor,
+                status="active",
+                role="editor"
+            ).exists()
+
+            if not editor_membership:
+                raise ValidationError(
+                    "The assigned editor must be an active editor "
+                    "belonging to the same publisher."
+                )
 
     @property
     def publisher(self):
@@ -288,7 +306,7 @@ class Article(models.Model):
         return self.title
 
 
-class ArtcileReview(models.Model):
+class ArticleReview(models.Model):
     
     DECISION_CHOICES = [
         ("changes_requested", "Changes_Requested"),

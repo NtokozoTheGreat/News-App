@@ -1,5 +1,9 @@
-from django.shortcuts import render
-from .models import Category, Region
+from django.shortcuts import render, redirect, get_object_or_404
+from .models import Category, Region, Article
+from users.models import JournalistProfile
+from .forms import ArticleForm
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
 # Create your views here.
 
 
@@ -82,4 +86,126 @@ def region_selection(request):
 
     return render(request, "content/regions/region_selection.html", context)
 
-def 
+
+@login_required
+def article_create(request):
+
+    try:
+        
+        journalist = request.user.journalist_profile
+        
+    except JournalistProfile.DoesNotExist:
+        messages.error(
+            request,
+            "You must have a journalist profile to create articles."
+        )
+        
+        return redirect("home")
+    
+    article = Article(
+        journalist=journalist,
+        editor=None,
+        status="draft"
+    )
+
+    if request.method == "POST":
+
+        form = ArticleForm(
+            request.POST,
+            request.FILES,
+            journalist=journalist
+        )
+
+        if form.is_valid():
+
+            article = form.save(commit=False)
+
+            article.journalist = journalist
+            article.editor = None
+            article.status = "draft"
+
+            article.save()
+
+            messages.success(
+                request,
+                "Your article draft has been created successfully."
+            )
+
+            return redirect("article_list")
+
+    else:
+
+        form = ArticleForm(journalist=journalist)
+
+    context = {
+        "form": form,
+    }
+
+    return render(
+        request,
+        "content/articles/article_form.html",
+        context
+    )
+
+
+@login_required
+def article_edit(request, article_id):
+
+    try:
+        journalist = request.user.journalist_profile
+    except JournalistProfile.DoesNotExist:
+        messages.error(
+            request,
+            "You must have a journalist profile to edit articles."
+        )
+        return redirect("home")
+
+    article = get_object_or_404(
+        Article,
+        pk=article_id,
+        journalist=journalist
+    )
+
+    if article.status not in ["draft", "changes_requested"]:
+        messages.error(
+            request,
+            "This article can no longer be edited."
+        )
+        return redirect("article_list")
+
+    if request.method == "POST":
+
+        form = ArticleForm(
+            request.POST,
+            request.FILES,
+            journalist=journalist,
+            instance=article
+        )
+
+        if form.is_valid():
+            form.save()
+
+            messages.success(
+                request,
+                "Your article has been updated successfully."
+            )
+
+            return redirect("article_list")
+
+    else:
+
+        form = ArticleForm(
+            journalist=journalist,
+            instance=article
+        )
+
+    context = {
+        "form": form,
+        "article": article,
+    }
+
+    return render(
+        request,
+        "content/articles/article_form.html",
+        context
+    )
