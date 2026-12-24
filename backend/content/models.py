@@ -191,6 +191,8 @@ class Article(models.Model):
     image_3 = models.ImageField(upload_to="uploads/articles/", blank=True, null=True)
 
     journalist = models.ForeignKey("users.JournalistProfile", on_delete=models.SET_NULL, null=True, related_name="articles")
+    
+    editor = models.ForeignKey("users.JournalistProfile", on_delete=models.SET_NULL, null=True, blank=True, related_name="assigned_articles")
 
     publisher_membership = models.ForeignKey("organisations.PublisherMembership", on_delete=models.PROTECT, null=True, blank=True, related_name="articles")
 
@@ -211,7 +213,6 @@ class Article(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def clean(self):
-
 
         if self.image_count >= 1 and not self.image_1:
             raise ValidationError(

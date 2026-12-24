@@ -82,3 +82,4 @@ def region_selection(request):
 
     return render(request, "content/regions/region_selection.html", context)
 
+def 
