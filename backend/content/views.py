@@ -4,6 +4,7 @@ from users.models import JournalistProfile
 from .forms import ArticleForm
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+
 # Create your views here.
 
 
@@ -87,21 +88,20 @@ def region_selection(request):
     return render(request, "content/regions/region_selection.html", context)
 
 
+
 @login_required
 def article_create(request):
 
     try:
-        
         journalist = request.user.journalist_profile
-        
+
     except JournalistProfile.DoesNotExist:
         messages.error(
             request,
             "You must have a journalist profile to create articles."
         )
-        
         return redirect("home")
-    
+
     article = Article(
         journalist=journalist,
         editor=None,
@@ -109,43 +109,34 @@ def article_create(request):
     )
 
     if request.method == "POST":
-
         form = ArticleForm(
             request.POST,
             request.FILES,
-            journalist=journalist
+            journalist=journalist,
+            instance=article
         )
 
         if form.is_valid():
-
-            article = form.save(commit=False)
-
-            article.journalist = journalist
-            article.editor = None
-            article.status = "draft"
-
-            article.save()
+            form.save()
 
             messages.success(
                 request,
                 "Your article draft has been created successfully."
             )
-
             return redirect("article_list")
 
     else:
-
-        form = ArticleForm(journalist=journalist)
-
-    context = {
-        "form": form,
-    }
+        form = ArticleForm(
+            journalist=journalist,
+            instance=article
+        )
 
     return render(
         request,
         "content/articles/article_form.html",
-        context
+        {"form": form}
     )
+
 
 
 @login_required
