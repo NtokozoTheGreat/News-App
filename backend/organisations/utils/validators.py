@@ -1,7 +1,8 @@
 from datetime import timedelta
 from django.utils import timezone
 from organisations.models import MembershipRequest, PublisherMembership
-
+from django.db.models import OuterRef, Subquery, Q
+from content.models import Article, ArticlePublicationDecision
 
 
 def membership_request_cooldown(journalist, publisher):
@@ -80,3 +81,24 @@ def validate_active_admin_rule(membership, fields_corrected, new_value):
         raise ValueError(
             "this correction cannot be completed because the publisher must always have atleast one active admin."
         )
+
+     
+def editor_has_unfinished_articles(journalist_profile, publisher):
+
+    latest_decision = ArticlePublicationDecision.objects.filter(
+        article=OuterRef("pk")
+    ).order_by("-created_at", "-pk").values("decision")[:1]
+
+    unfinished_articles = Article.objects.filter(
+        editor=journalist_profile,
+        publisher_membership__publisher=publisher
+    ).exclude(
+        status="published"
+    ).annotate(
+        latest_publication_decision=Subquery(latest_decision)
+    ).filter(
+        Q(latest_publication_decision__isnull=True) |
+        ~Q(latest_publication_decision__in=["published", "declined"])
+    )
+
+    return unfinished_articles.exists()

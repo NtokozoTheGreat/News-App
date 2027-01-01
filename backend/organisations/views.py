@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from users.models import JournalistProfile
-from .utils.validators import membership_request_cooldown
+from .utils.validators import membership_request_cooldown, editor_has_unfinished_articles
 
 
 # Create your views here.
@@ -543,6 +543,13 @@ def request_to_leave(request, pk):
             if membership.role == "admin":
                 messages.error(request, "You must be demoted from publisher admin before requesting to leave.")
                 
+            if editor_has_unfinished_articles(journalist_profile, publisher):
+                messages.error(
+                    request,
+                    "You cannot request to leave while you have unfinished "
+                    "articles assigned to you as an editor."
+                )
+
                 return redirect("organisations:publisher_detail", pk=publisher.pk)
             
             pending_requests_exists = MembershipRequest.objects.filter(
@@ -662,6 +669,18 @@ def review_leave_request(request, pk, request_id):
             
             if decision == "approve":
                 
+                if editor_has_unfinished_articles(membership.journalist, publisher):
+                    messages.error(
+                        request,
+                        "This member cannot leave because they still have "
+                        "unfinished articles assigned to them as an editor."
+                    )
+
+                    return redirect(
+                        "organisations:publisher_leave_requests",
+                        pk=publisher.pk
+                    )
+                
                 membership.status = "inactive"
                 membership.left_at = timezone.now()
                 
@@ -741,6 +760,15 @@ def remove_member(request, pk, membership_id):
                 if not other_admin_exists:
                     messages.error(request, "last active admin cannot be removed")
                     
+                    return redirect("organisations:publisher_members", pk=pk)
+                
+                if editor_has_unfinished_articles(membership.journalist, publisher):
+                    messages.error(
+                        request,
+                        "This member cannot be removed because they still have "
+                        "unfinished articles assigned to them as an editor."
+                    )
+
                     return redirect("organisations:publisher_members", pk=pk)
                 
             membership.status = "inactive"

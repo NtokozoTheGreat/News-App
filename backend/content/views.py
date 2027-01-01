@@ -304,6 +304,16 @@ def article_assign_editor(request, article_id):
         role="editor",
         status="active"
     )
+    
+    if editor_membership.requests.filter(
+        request_type="leave",
+        status="pending"
+    ).exists():
+        messages.error(
+            request,
+            "You cannot assign an editor who has a pending request to leave."
+        )
+        return redirect("article_list")
 
     article.editor = editor_membership.journalist
     article.save()
