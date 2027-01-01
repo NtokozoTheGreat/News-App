@@ -4,7 +4,9 @@ from users.models import JournalistProfile
 from .forms import ArticleForm
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-
+from django.views.decorators.http import require_POST
+from django.utils import timezone
+from organisations.models import PublisherMembership
 # Create your views here.
 
 
@@ -200,3 +202,115 @@ def article_edit(request, article_id):
         "content/articles/article_form.html",
         context
     )
+
+
+@login_required
+@require_POST
+def article_submit(request, article_id):
+
+    try:
+        journalist = request.user.journalist_profile
+
+    except JournalistProfile.DoesNotExist:
+        messages.error(
+            request,
+            "You must have a journalist profile to submit articles."
+        )
+        return redirect("home")
+
+    article = get_object_or_404(
+        Article,
+        pk=article_id,
+        journalist=journalist
+    )
+
+    if article.status not in ["draft", "changes_requested"]:
+        messages.error(
+            request,
+            "This article cannot be submitted for review."
+        )
+        return redirect("article_list")
+
+    article.status = "review"
+    article.submitted_at = timezone.now()
+    article.save()
+
+    messages.success(
+        request,
+        "Your article has been submitted for review successfully."
+    )
+
+    return redirect("article_list")
+
+
+@login_required
+@require_POST
+def article_assign_editor(request, article_id):
+
+    try:
+        journalist = request.user.journalist_profile
+    except JournalistProfile.DoesNotExist:
+        messages.error(
+            request,
+            "You must have a journalist profile to assign an editor."
+        )
+        return redirect("home")
+
+    article = get_object_or_404(Article, pk=article_id)
+
+    if not article.publisher_membership:
+        messages.error(
+            request,
+            "Independent articles do not require an editor assignment."
+        )
+        return redirect("article_list")
+
+    publisher = article.publisher_membership.publisher
+
+    admin_membership = PublisherMembership.objects.filter(
+        journalist=journalist,
+        publisher=publisher,
+        role="admin",
+        status="active"
+    ).first()
+
+    if not admin_membership or not admin_membership.can_manage_members():
+        messages.error(
+            request,
+            "You do not have permission to assign an editor."
+        )
+        return redirect("article_list")
+
+    if article.status != "review":
+        messages.error(
+            request,
+            "An editor can only be assigned to an article under review."
+        )
+        return redirect("article_list")
+
+    if article.editor:
+        messages.error(
+            request,
+            "This article already has an assigned editor."
+        )
+        return redirect("article_list")
+
+    editor_membership_id = request.POST.get("editor_membership")
+
+    editor_membership = get_object_or_404(
+        PublisherMembership,
+        pk=editor_membership_id,
+        publisher=publisher,
+        role="editor",
+        status="active"
+    )
+
+    article.editor = editor_membership.journalist
+    article.save()
+
+    messages.success(
+        request,
+        "The editor has been assigned successfully."
+    )
+
+    return redirect("article_list")

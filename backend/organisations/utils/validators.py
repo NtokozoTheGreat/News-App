@@ -3,6 +3,7 @@ from django.utils import timezone
 from organisations.models import MembershipRequest, PublisherMembership
 
 
+
 def membership_request_cooldown(journalist, publisher):
     
     cooldown_statuses = ["cancelled", "rejected"]
